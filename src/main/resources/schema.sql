@@ -1,0 +1,1 @@
+-- Esquema de capacidad_db (pendiente de definir)

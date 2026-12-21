@@ -1,0 +1,23 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: ms-capacidad
+  r2dbc:
+    url: r2dbc:mysql://localhost:3306/capacidad_db
+    username: root
+    password: root
+  sql:
+    init:
+      mode: always
+services:
+  tecnologia:
+    url: http://localhost:8081
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
