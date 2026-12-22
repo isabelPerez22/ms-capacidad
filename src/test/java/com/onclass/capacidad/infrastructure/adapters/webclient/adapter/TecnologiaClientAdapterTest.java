@@ -168,11 +168,52 @@ class TecnologiaClientAdapterTest {
         verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO).findAllByIds(IDS));
     }
 
+    @Test
+    void deleteAllByIds_enviaTodosLosIdsEnUnaSolaPeticionDelete() throws InterruptedException {
+        // Given
+        servidor.enqueue(new MockResponse.Builder().code(204).build());
+
+        // When
+        StepVerifier.create(crearAdapter(TIMEOUT_HOLGADO).deleteAllByIds(IDS)).verifyComplete();
+
+        // Then
+        RecordedRequest peticion = servidor.takeRequest();
+        assertThat(peticion.getMethod()).isEqualTo("DELETE");
+        assertThat(peticion.getUrl().encodedPath()).isEqualTo("/api/tecnologias");
+        assertThat(peticion.getUrl().queryParameter("ids")).isEqualTo("1,2,3");
+        assertThat(servidor.getRequestCount()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 500, 503})
+    void deleteAllByIds_conRespuestaDeError_fallaSinReintentar(int status) {
+        // Given
+        servidor.enqueue(new MockResponse.Builder().code(status).build());
+
+        // When / Then
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO).deleteAllByIds(IDS));
+        assertThat(servidor.getRequestCount()).isEqualTo(1);
+    }
+
+    @Test
+    void deleteAllByIds_cuandoSuperaElTimeoutDeEliminacion_fallaConErrorDelServicio() {
+        // Given
+        servidor.enqueue(new MockResponse.Builder().code(204)
+                .headersDelay(DEMORA_RESPUESTA_SEGUNDOS, TimeUnit.SECONDS).build());
+
+        // When / Then
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO, TIMEOUT_CORTO).deleteAllByIds(IDS));
+    }
+
     private TecnologiaClientAdapter crearAdapter(Duration timeout) {
+        return crearAdapter(timeout, timeout);
+    }
+
+    private TecnologiaClientAdapter crearAdapter(Duration timeout, Duration timeoutEliminacion) {
         String url = servidor.url("").toString();
         String urlBase = url.substring(0, url.length() - 1);
         return new TecnologiaClientAdapter(
-                WebClient.create(urlBase), new TecnologiaClientProperties(urlBase, timeout),
+                WebClient.create(urlBase), new TecnologiaClientProperties(urlBase, timeout, timeoutEliminacion),
                 new TecnologiaClientMapper());
     }
 

@@ -12,6 +12,7 @@ import com.onclass.capacidad.domain.model.Pagina;
 import com.onclass.capacidad.domain.model.Tecnologia;
 import com.onclass.capacidad.domain.spi.CapacidadPersistencePort;
 import com.onclass.capacidad.domain.spi.TecnologiaClientPort;
+import com.onclass.capacidad.domain.spi.TransaccionPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,11 +52,14 @@ class ListarCapacidadesUseCaseTest {
     @Mock
     private TecnologiaClientPort tecnologiaClientPort;
 
+    @Mock
+    private TransaccionPort transaccionPort;
+
     private CapacidadUseCase capacidadUseCase;
 
     @BeforeEach
     void setUp() {
-        capacidadUseCase = new CapacidadUseCase(capacidadPersistencePort, tecnologiaClientPort);
+        capacidadUseCase = new CapacidadUseCase(capacidadPersistencePort, tecnologiaClientPort, transaccionPort);
     }
 
     @Test

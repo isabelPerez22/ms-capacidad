@@ -11,8 +11,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.util.UriBuilder;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -42,17 +44,32 @@ public class TecnologiaClientAdapter implements TecnologiaClientPort {
                 .doOnNext(tecnologias -> avisarSiFaltan(ids.size() - tecnologias.size()));
     }
 
+    @Override
+    public Mono<Void> deleteAllByIds(List<Long> ids) {
+        return tecnologiaWebClient.delete()
+                .uri(uriBuilder -> crearUri(uriBuilder, ids))
+                .retrieve()
+                .toBodilessEntity()
+                .timeout(properties.timeoutEliminacion())
+                .onErrorMap(this::aServicioNoDisponible)
+                .then();
+    }
+
     private Mono<List<Tecnologia>> consultarTecnologias(List<Long> ids) {
         return tecnologiaWebClient.get()
-                .uri(uriBuilder -> uriBuilder.path(TECNOLOGIAS_PATH)
-                        .queryParam(PARAMETRO_IDS, unirIds(ids))
-                        .build())
+                .uri(uriBuilder -> crearUri(uriBuilder, ids))
                 .retrieve()
                 .bodyToFlux(TecnologiaClientResponse.class)
                 .map(tecnologiaClientMapper::toModel)
                 .collectList()
                 .timeout(properties.timeout())
                 .onErrorMap(this::aServicioNoDisponible);
+    }
+
+    private static URI crearUri(UriBuilder uriBuilder, List<Long> ids) {
+        return uriBuilder.path(TECNOLOGIAS_PATH)
+                .queryParam(PARAMETRO_IDS, unirIds(ids))
+                .build();
     }
 
     private static String unirIds(List<Long> ids) {
@@ -68,7 +85,7 @@ public class TecnologiaClientAdapter implements TecnologiaClientPort {
     }
 
     private TechnicalException aServicioNoDisponible(Throwable error) {
-        log.error("Falló la consulta de tecnologías a ms-tecnologia", error);
+        log.error("Falló la llamada a ms-tecnologia", error);
         return new TechnicalException(TechnicalMessage.TECNOLOGIA_SERVICE_ERROR);
     }
 }
