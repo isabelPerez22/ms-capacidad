@@ -1,72 +1,26 @@
 package com.onclass.capacidad.infrastructure.entrypoints.router;
 
-import com.onclass.capacidad.TestcontainersConfiguration;
 import com.onclass.capacidad.domain.enums.TechnicalMessage;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadRequest;
-import mockwebserver3.MockResponse;
-import mockwebserver3.MockWebServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Import;
-import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.test.StepVerifier;
 
-import java.io.IOException;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.onclass.capacidad.infrastructure.entrypoints.router.CapacidadRouter.CAPACIDADES_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
-class CapacidadRouterIntegrationTest {
+class CapacidadRouterIntegrationTest extends CapacidadIntegrationTestBase {
 
     private static final String NOMBRE = "Backend Java";
     private static final String DESCRIPCION = "Desarrollo de servicios reactivos";
-
-    private static MockWebServer servidorTecnologias;
-
-    @Autowired
-    private ApplicationContext applicationContext;
-
-    @Autowired
-    private R2dbcEntityTemplate entityTemplate;
-
-    private WebTestClient webTestClient;
-    private int peticionesPrevias;
-
-    // Sin cierre explícito: el contexto de Spring queda en caché apuntando a este servidor
-    @DynamicPropertySource
-    static void configurarServicioDeTecnologias(DynamicPropertyRegistry registry) throws IOException {
-        servidorTecnologias = new MockWebServer();
-        servidorTecnologias.start();
-        registry.add("services.tecnologia.url",
-                () -> "http://" + servidorTecnologias.getHostName() + ":" + servidorTecnologias.getPort());
-    }
-
-    @BeforeEach
-    void setUp() {
-        webTestClient = WebTestClient.bindToApplicationContext(applicationContext).build();
-        peticionesPrevias = servidorTecnologias.getRequestCount();
-        StepVerifier.create(entityTemplate.delete(CapacidadTecnologiaEntity.class).all()
-                        .then(entityTemplate.delete(CapacidadEntity.class).all()))
-                .expectNextCount(1)
-                .verifyComplete();
-    }
 
     @Test
     void registrarCapacidad_conDatosValidos_responde201ConElRecurso() {
@@ -109,7 +63,7 @@ class CapacidadRouterIntegrationTest {
     void registrarCapacidad_conTecnologiasRepetidas_responde400SinConsultarElServicioNiGuardar() {
         // When / Then
         verificarError(registrar(List.of(1L, 1L, 2L)), TechnicalMessage.TECNOLOGIAS_DUPLICADAS);
-        assertThat(servidorTecnologias.getRequestCount()).isEqualTo(peticionesPrevias);
+        assertThat(contarPeticionesATecnologias()).isZero();
         verificarQueNoHayDatosGuardados();
     }
 
@@ -137,7 +91,7 @@ class CapacidadRouterIntegrationTest {
     @Test
     void registrarCapacidad_conServicioDeTecnologiasCaido_responde503YNoGuarda() {
         // Given
-        servidorTecnologias.enqueue(new MockResponse.Builder().code(500).build());
+        simularServicioDeTecnologiasCaido();
 
         // When / Then
         verificarError(registrar(List.of(1L, 2L, 3L)), TechnicalMessage.TECNOLOGIA_SERVICE_ERROR);
@@ -186,17 +140,6 @@ class CapacidadRouterIntegrationTest {
         }
     }
 
-    private void simularTecnologiasExistentes(Long... ids) {
-        String cuerpo = Stream.of(ids)
-                .map(id -> "{\"id\": %d, \"nombre\": \"Tecnología %d\"}".formatted(id, id))
-                .collect(Collectors.joining(",", "[", "]"));
-        servidorTecnologias.enqueue(new MockResponse.Builder()
-                .code(200)
-                .addHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .body(cuerpo)
-                .build());
-    }
-
     private WebTestClient.ResponseSpec registrar(List<Long> tecnologiaIds) {
         return webTestClient.post().uri(CAPACIDADES_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -216,18 +159,5 @@ class CapacidadRouterIntegrationTest {
                 .verifyComplete();
         StepVerifier.create(entityTemplate.select(CapacidadTecnologiaEntity.class).all())
                 .verifyComplete();
-    }
-
-    private static void verificarError(WebTestClient.ResponseSpec respuesta, TechnicalMessage esperado) {
-        verificarError(respuesta, esperado, esperado.getMessage());
-    }
-
-    private static void verificarError(WebTestClient.ResponseSpec respuesta, TechnicalMessage esperado,
-                                       String mensaje) {
-        respuesta.expectStatus().isEqualTo(esperado.getHttpStatus())
-                .expectBody()
-                .jsonPath("$.code").isEqualTo(esperado.getCode())
-                .jsonPath("$.message").isEqualTo(mensaje)
-                .jsonPath("$.timestamp").exists();
     }
 }

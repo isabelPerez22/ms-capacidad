@@ -14,6 +14,8 @@ public enum TechnicalMessage {
     TECNOLOGIAS_MIN("CAP-400-3", "La capacidad debe tener mínimo 3 tecnologías", 400),
     TECNOLOGIAS_MAX("CAP-400-4", "La capacidad puede tener máximo 20 tecnologías", 400),
     TECNOLOGIAS_DUPLICADAS("CAP-400-5", "No se permiten tecnologías repetidas", 400),
+    INVALID_PAGINACION("CAP-400-6", "page debe ser mínimo 0 y size debe estar entre 1 y 50", 400),
+    INVALID_ORDEN("CAP-400-7", "sortBy admite nombre o cantidadTecnologias y direction admite asc o desc", 400),
     TECNOLOGIA_NOT_FOUND("CAP-404-1", "Una o más tecnologías no existen", 404),
     CAPACIDAD_NOT_FOUND("CAP-404-2", "Capacidad no encontrada", 404),
     TECNOLOGIA_SERVICE_ERROR("CAP-503", "Error al comunicarse con el servicio de tecnología", 503),

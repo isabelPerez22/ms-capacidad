@@ -1,11 +1,16 @@
 package com.onclass.capacidad.infrastructure.entrypoints.router;
 
 import com.onclass.capacidad.domain.model.Capacidad;
+import com.onclass.capacidad.domain.model.ConsultaCapacidades;
+import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadPaginaResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadRequest;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.ErrorResponse;
+import com.onclass.capacidad.infrastructure.entrypoints.dto.ListadoParametros;
 import com.onclass.capacidad.infrastructure.entrypoints.handler.CapacidadHandler;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -60,11 +65,57 @@ public class CapacidadRouter {
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                                     @ApiResponse(responseCode = "503", description = "ms-tecnologia no responde",
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                            })),
+            @RouterOperation(
+                    path = CAPACIDADES_PATH,
+                    method = RequestMethod.GET,
+                    produces = MediaType.APPLICATION_JSON_VALUE,
+                    beanClass = CapacidadHandler.class,
+                    beanMethod = "listarCapacidades",
+                    operation = @Operation(
+                            operationId = "listarCapacidades",
+                            summary = "Listar capacidades",
+                            description = "Retorna una página de capacidades con el id y el nombre de sus tecnologías. "
+                                    + "Los empates se ordenan por id. Una página sin resultados responde content vacío.",
+                            tags = {TAG_CAPACIDADES},
+                            parameters = {
+                                    @Parameter(name = ListadoParametros.PAGE, in = ParameterIn.QUERY,
+                                            description = "Número de página, desde 0",
+                                            schema = @Schema(type = "integer", minimum = "" + ConsultaCapacidades.PAGINA_MINIMA,
+                                                    defaultValue = ListadoParametros.PAGE_POR_DEFECTO)),
+                                    @Parameter(name = ListadoParametros.SIZE, in = ParameterIn.QUERY,
+                                            description = "Cantidad de capacidades por página",
+                                            schema = @Schema(type = "integer", minimum = "" + ConsultaCapacidades.TAMANIO_MINIMO,
+                                                    maximum = "" + ConsultaCapacidades.TAMANIO_MAXIMO,
+                                                    defaultValue = ListadoParametros.SIZE_POR_DEFECTO)),
+                                    @Parameter(name = ListadoParametros.SORT_BY, in = ParameterIn.QUERY,
+                                            description = "Campo de orden",
+                                            schema = @Schema(type = "string",
+                                                    allowableValues = {ListadoParametros.SORT_BY_NOMBRE,
+                                                            ListadoParametros.SORT_BY_CANTIDAD_TECNOLOGIAS},
+                                                    defaultValue = ListadoParametros.SORT_BY_POR_DEFECTO)),
+                                    @Parameter(name = ListadoParametros.DIRECTION, in = ParameterIn.QUERY,
+                                            description = "Sentido del orden",
+                                            schema = @Schema(type = "string",
+                                                    allowableValues = {ListadoParametros.DIRECTION_ASC,
+                                                            ListadoParametros.DIRECTION_DESC},
+                                                    defaultValue = ListadoParametros.DIRECTION_POR_DEFECTO))
+                            },
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Página de capacidades",
+                                            content = @Content(schema = @Schema(implementation = CapacidadPaginaResponse.class))),
+                                    @ApiResponse(responseCode = "400", description = "Parámetros de página u orden inválidos",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "500", description = "Error interno",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "503", description = "ms-tecnologia no responde",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
                             }))
     })
     public RouterFunction<ServerResponse> capacidadRoutes(CapacidadHandler capacidadHandler) {
         return RouterFunctions.route()
                 .POST(CAPACIDADES_PATH, capacidadHandler::registrarCapacidad)
+                .GET(CAPACIDADES_PATH, capacidadHandler::listarCapacidades)
                 .build();
     }
 }
