@@ -3,13 +3,21 @@ package com.onclass.capacidad.infrastructure.adapters.persistence.adapter;
 import com.onclass.capacidad.domain.enums.TechnicalMessage;
 import com.onclass.capacidad.domain.exception.TechnicalException;
 import com.onclass.capacidad.domain.model.Capacidad;
+import com.onclass.capacidad.domain.model.ConsultaCapacidades;
+import com.onclass.capacidad.domain.model.Pagina;
 import com.onclass.capacidad.domain.spi.CapacidadPersistencePort;
+import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadEntity;
+import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.mapper.CapacidadEntityMapper;
+import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadPaginaRepository;
 import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.NestedRuntimeException;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.core.R2dbcEntityOperations;
+import org.springframework.data.relational.core.query.Criteria;
+import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
@@ -22,7 +30,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
 
+    private static final String CAPACIDAD_ID = "capacidadId";
+    private static final String TECNOLOGIA_ID = "tecnologiaId";
+
     private final CapacidadRepository capacidadRepository;
+    private final CapacidadPaginaRepository capacidadPaginaRepository;
     private final R2dbcEntityOperations entityOperations;
     private final CapacidadEntityMapper capacidadEntityMapper;
     private final TransactionalOperator transactionalOperator;
@@ -34,7 +46,14 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
                         .thenReturn(capacidadEntityMapper.toModel(entity, capacidad.tecnologiaIds())))
                 .as(transactionalOperator::transactional)
                 // Base común de los errores de acceso a datos y de transacción de Spring
-                .onErrorMap(NestedRuntimeException.class, this::aErrorInterno);
+                .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("guardar la capacidad", error));
+    }
+
+    @Override
+    public Mono<Pagina<Capacidad>> findPage(ConsultaCapacidades consulta) {
+        return Mono.zip(buscarContenido(consulta), capacidadRepository.count(),
+                        (contenido, total) -> new Pagina<>(contenido, consulta.pagina(), consulta.tamanio(), total))
+                .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("listar las capacidades", error));
     }
 
     private Mono<Void> guardarAsociaciones(Long capacidadId, List<Long> tecnologiaIds) {
@@ -43,8 +62,23 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
                 .then();
     }
 
-    private TechnicalException aErrorInterno(NestedRuntimeException error) {
-        log.error("No se pudo guardar la capacidad", error);
+    private Mono<List<Capacidad>> buscarContenido(ConsultaCapacidades consulta) {
+        return capacidadPaginaRepository.findPage(consulta)
+                .collectList()
+                .filter(entities -> !entities.isEmpty())
+                .flatMap(entities -> buscarAsociaciones(entities)
+                        .map(asociaciones -> capacidadEntityMapper.toModels(entities, asociaciones)))
+                .defaultIfEmpty(List.of());
+    }
+
+    private Mono<List<CapacidadTecnologiaEntity>> buscarAsociaciones(List<CapacidadEntity> capacidades) {
+        List<Long> capacidadIds = capacidades.stream().map(CapacidadEntity::id).toList();
+        Query consulta = Query.query(Criteria.where(CAPACIDAD_ID).in(capacidadIds)).sort(Sort.by(TECNOLOGIA_ID));
+        return entityOperations.select(consulta, CapacidadTecnologiaEntity.class).collectList();
+    }
+
+    private static TechnicalException aErrorInterno(String operacion, NestedRuntimeException error) {
+        log.error("Falló la base de datos al {}", operacion, error);
         return new TechnicalException(TechnicalMessage.INTERNAL_ERROR);
     }
 }

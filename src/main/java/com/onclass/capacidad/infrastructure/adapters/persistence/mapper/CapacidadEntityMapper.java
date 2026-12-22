@@ -6,6 +6,8 @@ import com.onclass.capacidad.infrastructure.adapters.persistence.entity.Capacida
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Component
 public class CapacidadEntityMapper {
@@ -27,5 +29,17 @@ public class CapacidadEntityMapper {
                 .descripcion(entity.descripcion())
                 .tecnologiaIds(tecnologiaIds)
                 .build();
+    }
+
+    /**
+     * Une cada capacidad con sus asociaciones y conserva el orden de las capacidades recibidas.
+     */
+    public List<Capacidad> toModels(List<CapacidadEntity> entities, List<CapacidadTecnologiaEntity> asociaciones) {
+        Map<Long, List<Long>> tecnologiaIdsPorCapacidad = asociaciones.stream()
+                .collect(Collectors.groupingBy(CapacidadTecnologiaEntity::capacidadId,
+                        Collectors.mapping(CapacidadTecnologiaEntity::tecnologiaId, Collectors.toList())));
+        return entities.stream()
+                .map(entity -> toModel(entity, tecnologiaIdsPorCapacidad.get(entity.id())))
+                .toList();
     }
 }

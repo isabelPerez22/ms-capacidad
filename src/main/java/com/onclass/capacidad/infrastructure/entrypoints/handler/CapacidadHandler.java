@@ -3,9 +3,12 @@ package com.onclass.capacidad.infrastructure.entrypoints.handler;
 import com.onclass.capacidad.domain.api.CapacidadServicePort;
 import com.onclass.capacidad.domain.enums.TechnicalMessage;
 import com.onclass.capacidad.domain.exception.BusinessException;
+import com.onclass.capacidad.domain.model.ConsultaCapacidades;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadRequest;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadResponse;
+import com.onclass.capacidad.infrastructure.entrypoints.dto.ListadoParametros;
 import com.onclass.capacidad.infrastructure.entrypoints.mapper.CapacidadDtoMapper;
+import com.onclass.capacidad.infrastructure.entrypoints.mapper.ListadoDtoMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -22,6 +25,7 @@ public class CapacidadHandler {
 
     private final CapacidadServicePort capacidadServicePort;
     private final CapacidadDtoMapper capacidadDtoMapper;
+    private final ListadoDtoMapper listadoDtoMapper;
     private final ErrorHandlerUtil errorHandlerUtil;
 
     public Mono<ServerResponse> registrarCapacidad(ServerRequest request) {
@@ -33,6 +37,24 @@ public class CapacidadHandler {
                 .map(capacidadDtoMapper::toResponse)
                 .flatMap(this::crearRespuestaCreada)
                 .onErrorResume(errorHandlerUtil::handleError);
+    }
+//todo
+    public Mono<ServerResponse> listarCapacidades(ServerRequest request) {
+        return Mono.fromSupplier(() -> leerConsulta(request))
+                .flatMap(capacidadServicePort::listarCapacidades)
+                .map(listadoDtoMapper::toResponse)
+                .flatMap(pagina -> ServerResponse.ok()
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(pagina))
+                .onErrorResume(errorHandlerUtil::handleError);
+    }
+
+    private ConsultaCapacidades leerConsulta(ServerRequest request) {
+        return listadoDtoMapper.toConsulta(
+                request.queryParam(ListadoParametros.PAGE).orElse(ListadoParametros.PAGE_POR_DEFECTO),
+                request.queryParam(ListadoParametros.SIZE).orElse(ListadoParametros.SIZE_POR_DEFECTO),
+                request.queryParam(ListadoParametros.SORT_BY).orElse(ListadoParametros.SORT_BY_POR_DEFECTO),
+                request.queryParam(ListadoParametros.DIRECTION).orElse(ListadoParametros.DIRECTION_POR_DEFECTO));
     }
 
     private Mono<ServerResponse> crearRespuestaCreada(CapacidadResponse capacidad) {
