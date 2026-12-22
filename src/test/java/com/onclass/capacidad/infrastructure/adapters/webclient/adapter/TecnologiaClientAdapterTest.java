@@ -2,18 +2,24 @@ package com.onclass.capacidad.infrastructure.adapters.webclient.adapter;
 
 import com.onclass.capacidad.domain.enums.TechnicalMessage;
 import com.onclass.capacidad.domain.exception.TechnicalException;
+import com.onclass.capacidad.domain.model.Tecnologia;
 import com.onclass.capacidad.infrastructure.adapters.webclient.config.TecnologiaClientProperties;
+import com.onclass.capacidad.infrastructure.adapters.webclient.mapper.TecnologiaClientMapper;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
 import mockwebserver3.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.io.IOException;
@@ -24,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@ExtendWith(OutputCaptureExtension.class)
 class TecnologiaClientAdapterTest {
 
     private static final List<Long> IDS = List.of(1L, 2L, 3L);
@@ -93,7 +100,7 @@ class TecnologiaClientAdapterTest {
         servidor.enqueue(new MockResponse.Builder().code(status).build());
 
         // When / Then
-        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO));
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO).findExistingIds(IDS));
     }
 
     @Test
@@ -102,7 +109,7 @@ class TecnologiaClientAdapterTest {
         servidor.enqueue(respuestaJson("no es json").build());
 
         // When / Then
-        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO));
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO).findExistingIds(IDS));
     }
 
     @Test
@@ -111,7 +118,7 @@ class TecnologiaClientAdapterTest {
         servidor.enqueue(respuestaJson("[]").headersDelay(DEMORA_RESPUESTA_SEGUNDOS, TimeUnit.SECONDS).build());
 
         // When / Then
-        verificarErrorDelServicio(crearAdapter(TIMEOUT_CORTO));
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_CORTO).findExistingIds(IDS));
     }
 
     @Test
@@ -121,18 +128,56 @@ class TecnologiaClientAdapterTest {
         servidor.close();
 
         // When / Then
-        verificarErrorDelServicio(adapter);
+        verificarErrorDelServicio(adapter.findExistingIds(IDS));
+    }
+
+    @Test
+    void findAllByIds_conRespuesta200_retornaIdYNombreDeCadaTecnologia() {
+        // Given
+        servidor.enqueue(respuestaJson("""
+                [{"id": 1, "nombre": "Java"}, {"id": 2, "nombre": "Spring"}, {"id": 3, "nombre": "MySQL"}]
+                """).build());
+
+        // When / Then
+        StepVerifier.create(crearAdapter(TIMEOUT_HOLGADO).findAllByIds(IDS))
+                .expectNext(List.of(
+                        new Tecnologia(1L, "Java"), new Tecnologia(2L, "Spring"), new Tecnologia(3L, "MySQL")))
+                .verifyComplete();
+    }
+
+    @Test
+    void findAllByIds_cuandoFaltanTecnologias_retornaLasEncontradasYLoAvisaEnElLog(CapturedOutput output) {
+        // Given
+        servidor.enqueue(respuestaJson("""
+                [{"id": 1, "nombre": "Java"}]
+                """).build());
+
+        // When / Then
+        StepVerifier.create(crearAdapter(TIMEOUT_HOLGADO).findAllByIds(IDS))
+                .expectNext(List.of(new Tecnologia(1L, "Java")))
+                .verifyComplete();
+        assertThat(output).contains("ms-tecnologia no devolvió 2 de las tecnologías asociadas");
+    }
+
+    @Test
+    void findAllByIds_conRespuesta500_fallaConErrorDelServicio() {
+        // Given
+        servidor.enqueue(new MockResponse.Builder().code(500).build());
+
+        // When / Then
+        verificarErrorDelServicio(crearAdapter(TIMEOUT_HOLGADO).findAllByIds(IDS));
     }
 
     private TecnologiaClientAdapter crearAdapter(Duration timeout) {
         String url = servidor.url("").toString();
         String urlBase = url.substring(0, url.length() - 1);
         return new TecnologiaClientAdapter(
-                WebClient.create(urlBase), new TecnologiaClientProperties(urlBase, timeout));
+                WebClient.create(urlBase), new TecnologiaClientProperties(urlBase, timeout),
+                new TecnologiaClientMapper());
     }
 
-    private static void verificarErrorDelServicio(TecnologiaClientAdapter adapter) {
-        StepVerifier.create(adapter.findExistingIds(IDS))
+    private static void verificarErrorDelServicio(Mono<?> resultado) {
+        StepVerifier.create(resultado)
                 .expectErrorSatisfies(error -> {
                     assertThat(error).isInstanceOf(TechnicalException.class);
                     assertThat(((TechnicalException) error).getTechnicalMessage())
