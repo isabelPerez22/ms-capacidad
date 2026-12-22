@@ -1,18 +1,19 @@
 server:
-  port: 8082
+  port: ${SERVER_PORT:8082}
 spring:
   application:
     name: ms-capacidad
   r2dbc:
-    url: r2dbc:mysql://localhost:3306/capacidad_db
-    username: root
-    password: root
+    url: ${DB_URL:r2dbc:mysql://localhost:3306/capacidad_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   sql:
     init:
       mode: always
 services:
   tecnologia:
-    url: http://localhost:8081
+    url: ${TECNOLOGIA_SERVICE_URL:http://localhost:8081}
+    timeout: ${TECNOLOGIA_SERVICE_TIMEOUT:3s}
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum TechnicalMessage {
 
+    INVALID_REQUEST("CAP-400", "La solicitud no es válida", 400),
     CAPACIDAD_ALREADY_EXISTS("CAP-409", "La capacidad ya existe", 409),
     INVALID_NOMBRE("CAP-400-1", "El nombre es obligatorio y máximo 50 caracteres", 400),
     INVALID_DESCRIPCION("CAP-400-2", "La descripción es obligatoria y máximo 90 caracteres", 400),
