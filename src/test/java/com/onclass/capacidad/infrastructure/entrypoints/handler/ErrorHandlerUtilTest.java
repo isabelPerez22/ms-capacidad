@@ -10,6 +10,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.EntityResponse;
+import org.springframework.web.server.ServerWebInputException;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +31,24 @@ class ErrorHandlerUtilTest {
     void technicalExceptionUsaStatusYCodeDeSuTechnicalMessage() {
         verifyResponse(new TechnicalException(TechnicalMessage.TECNOLOGIA_SERVICE_ERROR),
                 503, "CAP-503", "Error al comunicarse con el servicio de tecnología");
+    }
+
+    @Test
+    void businessExceptionConDetalleLoIncluyeEnElMensaje() {
+        verifyResponse(new BusinessException(TechnicalMessage.TECNOLOGIA_NOT_FOUND, "98, 99"),
+                404, "CAP-404-1", "Una o más tecnologías no existen: 98, 99");
+    }
+
+    @Test
+    void cuerpoIlegibleResponde400ConSolicitudInvalida() {
+        verifyResponse(new ServerWebInputException("JSON malformado"),
+                400, "CAP-400", "La solicitud no es válida");
+    }
+
+    @Test
+    void mediaTypeNoSoportadoResponde400ConSolicitudInvalida() {
+        verifyResponse(new UnsupportedMediaTypeStatusException("text/plain"),
+                400, "CAP-400", "La solicitud no es válida");
     }
 
     @Test
