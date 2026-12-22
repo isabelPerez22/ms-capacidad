@@ -17,9 +17,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -27,6 +31,8 @@ import java.util.stream.Stream;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 abstract class CapacidadIntegrationTestBase {
+
+    protected static final String DESCRIPCION = "Descripción";
 
     private static MockWebServer servidorTecnologias;
 
@@ -57,6 +63,18 @@ abstract class CapacidadIntegrationTestBase {
                         .then(entityTemplate.delete(CapacidadEntity.class).all()))
                 .expectNextCount(1)
                 .verifyComplete();
+    }
+
+    protected Long crearCapacidad(String nombre, Long... tecnologiaIds) {
+        List<Long> idGenerado = new ArrayList<>();
+        StepVerifier.create(entityTemplate.insert(new CapacidadEntity(null, nombre, DESCRIPCION))
+                        .flatMap(capacidad -> Flux.fromArray(tecnologiaIds)
+                                .concatMap(tecnologiaId -> entityTemplate.insert(
+                                        new CapacidadTecnologiaEntity(capacidad.id(), tecnologiaId)))
+                                .then(Mono.just(capacidad.id()))))
+                .consumeNextWith(idGenerado::add)
+                .verifyComplete();
+        return idGenerado.get(0);
     }
 
     protected static void simularTecnologiasExistentes(Long... ids) {

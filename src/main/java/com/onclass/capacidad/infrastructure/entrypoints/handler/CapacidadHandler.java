@@ -23,6 +23,9 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class CapacidadHandler {
 
+    public static final String PARAMETRO_IDS = "ids";
+    private static final String SIN_IDS = "";
+
     private final CapacidadServicePort capacidadServicePort;
     private final CapacidadDtoMapper capacidadDtoMapper;
     private final ListadoDtoMapper listadoDtoMapper;
@@ -43,9 +46,15 @@ public class CapacidadHandler {
         return Mono.fromSupplier(() -> leerConsulta(request))
                 .flatMap(capacidadServicePort::listarCapacidades)
                 .map(listadoDtoMapper::toResponse)
-                .flatMap(pagina -> ServerResponse.ok()
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .bodyValue(pagina))
+                .flatMap(CapacidadHandler::crearRespuestaOk)
+                .onErrorResume(errorHandlerUtil::handleError);
+    }
+
+    public Mono<ServerResponse> consultarCapacidadesPorIds(ServerRequest request) {
+        return Mono.fromSupplier(() -> listadoDtoMapper.toIds(request.queryParam(PARAMETRO_IDS).orElse(SIN_IDS)))
+                .flatMap(capacidadServicePort::consultarCapacidadesPorIds)
+                .map(listadoDtoMapper::toResumenResponse)
+                .flatMap(CapacidadHandler::crearRespuestaOk)
                 .onErrorResume(errorHandlerUtil::handleError);
     }
 
@@ -61,5 +70,11 @@ public class CapacidadHandler {
         return ServerResponse.status(HttpStatus.CREATED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(capacidad);
+    }
+
+    private static Mono<ServerResponse> crearRespuestaOk(Object cuerpo) {
+        return ServerResponse.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(cuerpo);
     }
 }

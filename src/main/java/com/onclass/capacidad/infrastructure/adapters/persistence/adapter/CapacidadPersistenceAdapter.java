@@ -51,9 +51,16 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
 
     @Override
     public Mono<Pagina<Capacidad>> findPage(ConsultaCapacidades consulta) {
-        return Mono.zip(buscarContenido(consulta), capacidadRepository.count(),
+        return Mono.zip(armarCapacidades(capacidadPaginaRepository.findPage(consulta)),
+                        capacidadRepository.count(),
                         (contenido, total) -> new Pagina<>(contenido, consulta.pagina(), consulta.tamanio(), total))
                 .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("listar las capacidades", error));
+    }
+
+    @Override
+    public Mono<List<Capacidad>> findAllByIds(List<Long> ids) {
+        return armarCapacidades(capacidadRepository.findAllById(ids))
+                .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("consultar capacidades por ids", error));
     }
 
     private Mono<Void> guardarAsociaciones(Long capacidadId, List<Long> tecnologiaIds) {
@@ -62,8 +69,8 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
                 .then();
     }
 
-    private Mono<List<Capacidad>> buscarContenido(ConsultaCapacidades consulta) {
-        return capacidadPaginaRepository.findPage(consulta)
+    private Mono<List<Capacidad>> armarCapacidades(Flux<CapacidadEntity> capacidades) {
+        return capacidades
                 .collectList()
                 .filter(entities -> !entities.isEmpty())
                 .flatMap(entities -> buscarAsociaciones(entities)

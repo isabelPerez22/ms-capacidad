@@ -5,12 +5,15 @@ import com.onclass.capacidad.domain.model.ConsultaCapacidades;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadPaginaResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadRequest;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadResponse;
+import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadResumenResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.ErrorResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.ListadoParametros;
 import com.onclass.capacidad.infrastructure.entrypoints.handler.CapacidadHandler;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.Explode;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -32,6 +35,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 public class CapacidadRouter {
 
     public static final String CAPACIDADES_PATH = "/api/capacidades";
+    public static final String CAPACIDADES_DETALLE_PATH = CAPACIDADES_PATH + "/detalle";
     private static final String TAG_CAPACIDADES = "Capacidades";
 
     @Bean
@@ -110,12 +114,44 @@ public class CapacidadRouter {
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                                     @ApiResponse(responseCode = "503", description = "ms-tecnologia no responde",
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                            })),
+            @RouterOperation(
+                    path = CAPACIDADES_DETALLE_PATH,
+                    method = RequestMethod.GET,
+                    produces = MediaType.APPLICATION_JSON_VALUE,
+                    beanClass = CapacidadHandler.class,
+                    beanMethod = "consultarCapacidadesPorIds",
+                    operation = @Operation(
+                            operationId = "consultarCapacidadesPorIds",
+                            summary = "Consultar capacidades por ids",
+                            description = "Retorna id, nombre y tecnologías de las capacidades encontradas. "
+                                    + "Los ids que no existen se omiten; si no hay ninguna, la lista es vacía.",
+                            tags = {TAG_CAPACIDADES},
+                            parameters = @Parameter(
+                                    name = CapacidadHandler.PARAMETRO_IDS,
+                                    in = ParameterIn.QUERY,
+                                    required = true,
+                                    description = "Ids separados por comas",
+                                    example = "1,2",
+                                    explode = Explode.FALSE,
+                                    array = @ArraySchema(schema = @Schema(type = "integer", format = "int64"))),
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Capacidades encontradas",
+                                            content = @Content(array = @ArraySchema(
+                                                    schema = @Schema(implementation = CapacidadResumenResponse.class)))),
+                                    @ApiResponse(responseCode = "400", description = "Parámetro ids ausente, vacío o no numérico",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "500", description = "Error interno",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "503", description = "ms-tecnologia no responde",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
                             }))
     })
     public RouterFunction<ServerResponse> capacidadRoutes(CapacidadHandler capacidadHandler) {
         return RouterFunctions.route()
                 .POST(CAPACIDADES_PATH, capacidadHandler::registrarCapacidad)
                 .GET(CAPACIDADES_PATH, capacidadHandler::listarCapacidades)
+                .GET(CAPACIDADES_DETALLE_PATH, capacidadHandler::consultarCapacidadesPorIds)
                 .build();
     }
 }

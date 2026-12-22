@@ -48,4 +48,15 @@ class ListadoDtoMapperTest {
         assertThat(mapper.toConsulta("0", "10", valor, valor))
                 .isEqualTo(new ConsultaCapacidades(0, 10, null, null));
     }
+
+    @Test
+    void toIds_conNumerosSeparadosPorComas_losConvierteEnOrden() {
+        assertThat(mapper.toIds("3,1,2")).containsExactly(3L, 1L, 2L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "1,", "1,abc", "1;2"})
+    void toIds_conAlgunValorNoNumerico_loDejaNulo(String ids) {
+        assertThat(mapper.toIds(ids)).containsNull();
+    }
 }
