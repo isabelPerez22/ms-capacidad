@@ -18,6 +18,8 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -51,11 +53,22 @@ public class CapacidadHandler {
     }
 
     public Mono<ServerResponse> consultarCapacidadesPorIds(ServerRequest request) {
-        return Mono.fromSupplier(() -> listadoDtoMapper.toIds(request.queryParam(PARAMETRO_IDS).orElse(SIN_IDS)))
+        return leerIds(request)
                 .flatMap(capacidadServicePort::consultarCapacidadesPorIds)
                 .map(listadoDtoMapper::toResumenResponse)
                 .flatMap(CapacidadHandler::crearRespuestaOk)
                 .onErrorResume(errorHandlerUtil::handleError);
+    }
+
+    public Mono<ServerResponse> eliminarCapacidadesPorIds(ServerRequest request) {
+        return leerIds(request)
+                .flatMap(capacidadServicePort::eliminarCapacidadesPorIds)
+                .then(Mono.defer(() -> ServerResponse.noContent().build()))
+                .onErrorResume(errorHandlerUtil::handleError);
+    }
+
+    private Mono<List<Long>> leerIds(ServerRequest request) {
+        return Mono.fromSupplier(() -> listadoDtoMapper.toIds(request.queryParam(PARAMETRO_IDS).orElse(SIN_IDS)));
     }
 
     private ConsultaCapacidades leerConsulta(ServerRequest request) {

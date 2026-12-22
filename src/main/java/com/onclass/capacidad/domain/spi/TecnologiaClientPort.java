@@ -17,4 +17,9 @@ public interface TecnologiaClientPort {
      * Busca en una sola llamada las tecnologías con los ids dados; las que no existen se omiten.
      */
     Mono<List<Tecnologia>> findAllByIds(List<Long> ids);
+
+    /**
+     * Borra las tecnologías con los ids dados; las que no existen se ignoran.
+     */
+    Mono<Void> deleteAllByIds(List<Long> ids);
 }

@@ -10,6 +10,7 @@ import com.onclass.capacidad.domain.model.Pagina;
 import com.onclass.capacidad.domain.model.Tecnologia;
 import com.onclass.capacidad.domain.spi.CapacidadPersistencePort;
 import com.onclass.capacidad.domain.spi.TecnologiaClientPort;
+import com.onclass.capacidad.domain.spi.TransaccionPort;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
 
@@ -27,6 +28,7 @@ public class CapacidadUseCase implements CapacidadServicePort {
 
     private final CapacidadPersistencePort capacidadPersistencePort;
     private final TecnologiaClientPort tecnologiaClientPort;
+    private final TransaccionPort transaccionPort;
 
     @Override
     public Mono<Capacidad> registrarCapacidad(Capacidad capacidad) {
@@ -50,6 +52,26 @@ public class CapacidadUseCase implements CapacidadServicePort {
         return validarIds(ids)
                 .flatMap(capacidadPersistencePort::findAllByIds)
                 .flatMap(this::agregarTecnologias);
+    }
+
+    @Override
+    public Mono<Void> eliminarCapacidadesPorIds(List<Long> ids) {
+        return validarIds(ids)
+                .map(idsValidos -> idsValidos.stream().distinct().toList())
+                .flatMap(idsUnicos -> transaccionPort.ejecutar(eliminarConHuerfanas(idsUnicos)));
+    }
+
+    // Las huérfanas se calculan antes de borrar, porque dependen de las asociaciones.
+    // La llamada HTTP va dentro de la transacción a propósito: si falla, el borrado local se revierte.
+    // Por eso su timeout es corto y no tiene reintentos: mientras dura, retiene la conexión y los bloqueos.
+    private Mono<Void> eliminarConHuerfanas(List<Long> ids) {
+        return capacidadPersistencePort.findTecnologiaIdsHuerfanas(ids)
+                .flatMap(huerfanas -> capacidadPersistencePort.deleteAllByIds(ids)
+                        .then(Mono.defer(() -> eliminarTecnologias(huerfanas))));
+    }
+
+    private Mono<Void> eliminarTecnologias(List<Long> ids) {
+        return ids.isEmpty() ? Mono.empty() : tecnologiaClientPort.deleteAllByIds(ids);
     }
 
     private static Mono<List<Long>> validarIds(List<Long> ids) {

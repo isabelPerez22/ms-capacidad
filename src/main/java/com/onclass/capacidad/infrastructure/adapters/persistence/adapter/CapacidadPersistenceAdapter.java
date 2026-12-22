@@ -9,6 +9,7 @@ import com.onclass.capacidad.domain.spi.CapacidadPersistencePort;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.mapper.CapacidadEntityMapper;
+import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadEliminacionRepository;
 import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadPaginaRepository;
 import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
 
     private final CapacidadRepository capacidadRepository;
     private final CapacidadPaginaRepository capacidadPaginaRepository;
+    private final CapacidadEliminacionRepository capacidadEliminacionRepository;
     private final R2dbcEntityOperations entityOperations;
     private final CapacidadEntityMapper capacidadEntityMapper;
     private final TransactionalOperator transactionalOperator;
@@ -61,6 +63,19 @@ public class CapacidadPersistenceAdapter implements CapacidadPersistencePort {
     public Mono<List<Capacidad>> findAllByIds(List<Long> ids) {
         return armarCapacidades(capacidadRepository.findAllById(ids))
                 .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("consultar capacidades por ids", error));
+    }
+
+    @Override
+    public Mono<List<Long>> findTecnologiaIdsHuerfanas(List<Long> capacidadIds) {
+        return capacidadEliminacionRepository.findTecnologiaIdsHuerfanas(capacidadIds)
+                .collectList()
+                .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("buscar tecnologías huérfanas", error));
+    }
+
+    @Override
+    public Mono<Void> deleteAllByIds(List<Long> ids) {
+        return capacidadEliminacionRepository.deleteAllByIds(ids)
+                .onErrorMap(NestedRuntimeException.class, error -> aErrorInterno("eliminar capacidades por ids", error));
     }
 
     private Mono<Void> guardarAsociaciones(Long capacidadId, List<Long> tecnologiaIds) {

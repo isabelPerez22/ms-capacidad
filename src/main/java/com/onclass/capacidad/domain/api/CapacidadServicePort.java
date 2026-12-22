@@ -18,4 +18,9 @@ public interface CapacidadServicePort {
      * Retorna las capacidades encontradas con sus tecnologías; los ids que no existen se omiten.
      */
     Mono<List<CapacidadDetalle>> consultarCapacidadesPorIds(List<Long> ids);
+
+    /**
+     * Elimina las capacidades y las tecnologías que solo ellas usaban, todo o nada. Los ids que no existen se ignoran.
+     */
+    Mono<Void> eliminarCapacidadesPorIds(List<Long> ids);
 }

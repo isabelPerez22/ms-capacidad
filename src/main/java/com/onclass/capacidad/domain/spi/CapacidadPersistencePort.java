@@ -23,4 +23,15 @@ public interface CapacidadPersistencePort {
      * Busca las capacidades con los ids dados, con los ids de sus tecnologías; las que no existen se omiten.
      */
     Mono<List<Capacidad>> findAllByIds(List<Long> ids);
+
+    /**
+     * Retorna los ids de las tecnologías asociadas a las capacidades dadas y a ninguna otra.
+     */
+    Mono<List<Long>> findTecnologiaIdsHuerfanas(List<Long> capacidadIds);
+
+    /**
+     * Borra las capacidades y sus asociaciones con tecnologías; las que no existen se ignoran.
+     * Son varias sentencias: para que sea atómico debe ejecutarse dentro de {@link TransaccionPort}.
+     */
+    Mono<Void> deleteAllByIds(List<Long> ids);
 }

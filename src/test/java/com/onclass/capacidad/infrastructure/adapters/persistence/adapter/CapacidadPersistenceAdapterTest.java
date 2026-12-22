@@ -10,6 +10,7 @@ import com.onclass.capacidad.domain.model.Pagina;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import com.onclass.capacidad.infrastructure.adapters.persistence.mapper.CapacidadEntityMapper;
+import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadEliminacionRepository;
 import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadPaginaRepository;
 import com.onclass.capacidad.infrastructure.adapters.persistence.repository.CapacidadRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +56,9 @@ class CapacidadPersistenceAdapterTest {
     private CapacidadPaginaRepository capacidadPaginaRepository;
 
     @Mock
+    private CapacidadEliminacionRepository capacidadEliminacionRepository;
+
+    @Mock
     private R2dbcEntityOperations entityOperations;
 
     @Mock
@@ -65,7 +69,7 @@ class CapacidadPersistenceAdapterTest {
     @BeforeEach
     void setUp() {
         adapter = new CapacidadPersistenceAdapter(
-                capacidadRepository, capacidadPaginaRepository, entityOperations,
+                capacidadRepository, capacidadPaginaRepository, capacidadEliminacionRepository, entityOperations,
                 new CapacidadEntityMapper(), transactionalOperator);
     }
 
@@ -209,6 +213,40 @@ class CapacidadPersistenceAdapterTest {
 
         // When / Then
         verificarErrorInterno(adapter.findAllByIds(ids));
+    }
+
+    @Test
+    void findTecnologiaIdsHuerfanas_retornaLosIdsEncontrados() {
+        // Given
+        List<Long> ids = List.of(10L);
+        when(capacidadEliminacionRepository.findTecnologiaIdsHuerfanas(ids)).thenReturn(Flux.just(1L, 2L));
+
+        // When / Then
+        StepVerifier.create(adapter.findTecnologiaIdsHuerfanas(ids))
+                .expectNext(List.of(1L, 2L))
+                .verifyComplete();
+    }
+
+    @Test
+    void findTecnologiaIdsHuerfanas_cuandoFallaLaBaseDeDatos_convierteElErrorEnTechnicalException() {
+        // Given
+        List<Long> ids = List.of(10L);
+        when(capacidadEliminacionRepository.findTecnologiaIdsHuerfanas(ids))
+                .thenReturn(Flux.error(new DataAccessResourceFailureException("sin conexión")));
+
+        // When / Then
+        verificarErrorInterno(adapter.findTecnologiaIdsHuerfanas(ids));
+    }
+
+    @Test
+    void deleteAllByIds_cuandoFallaLaBaseDeDatos_convierteElErrorEnTechnicalException() {
+        // Given
+        List<Long> ids = List.of(10L);
+        when(capacidadEliminacionRepository.deleteAllByIds(ids))
+                .thenReturn(Mono.error(new DataAccessResourceFailureException("sin conexión")));
+
+        // When / Then
+        verificarErrorInterno(adapter.deleteAllByIds(ids));
     }
 
     private void simularEntidadesDeLaPagina(CapacidadEntity... entities) {

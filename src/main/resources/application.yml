@@ -14,6 +14,8 @@ services:
   tecnologia:
     url: ${TECNOLOGIA_SERVICE_URL:http://localhost:8081}
     timeout: ${TECNOLOGIA_SERVICE_TIMEOUT:3s}
+    # Más corto que el de consulta: el borrado ocurre dentro de una transacción
+    timeout-eliminacion: ${TECNOLOGIA_SERVICE_TIMEOUT_ELIMINACION:2s}
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

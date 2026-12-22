@@ -145,6 +145,38 @@ public class CapacidadRouter {
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                                     @ApiResponse(responseCode = "503", description = "ms-tecnologia no responde",
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                            })),
+            @RouterOperation(
+                    path = CAPACIDADES_PATH,
+                    method = RequestMethod.DELETE,
+                    produces = MediaType.APPLICATION_JSON_VALUE,
+                    beanClass = CapacidadHandler.class,
+                    beanMethod = "eliminarCapacidadesPorIds",
+                    operation = @Operation(
+                            operationId = "eliminarCapacidadesPorIds",
+                            summary = "Eliminar capacidades por ids (uso interno)",
+                            description = "Uso interno de ms-bootcamp. Elimina las capacidades y las tecnologías que solo "
+                                    + "ellas usaban; si ms-tecnologia falla, no se elimina nada. "
+                                    + "Es idempotente: los ids que no existen se ignoran.",
+                            tags = {TAG_CAPACIDADES},
+                            parameters = @Parameter(
+                                    name = CapacidadHandler.PARAMETRO_IDS,
+                                    in = ParameterIn.QUERY,
+                                    required = true,
+                                    description = "Ids separados por comas",
+                                    example = "1,2",
+                                    explode = Explode.FALSE,
+                                    array = @ArraySchema(schema = @Schema(type = "integer", format = "int64"))),
+                            responses = {
+                                    @ApiResponse(responseCode = "204", description = "Capacidades eliminadas o inexistentes",
+                                            content = @Content),
+                                    @ApiResponse(responseCode = "400", description = "Parámetro ids ausente, vacío o no numérico",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "500", description = "Error interno",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "503",
+                                            description = "ms-tecnologia falló o no respondió a tiempo; no se eliminó nada",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
                             }))
     })
     public RouterFunction<ServerResponse> capacidadRoutes(CapacidadHandler capacidadHandler) {
@@ -152,6 +184,7 @@ public class CapacidadRouter {
                 .POST(CAPACIDADES_PATH, capacidadHandler::registrarCapacidad)
                 .GET(CAPACIDADES_PATH, capacidadHandler::listarCapacidades)
                 .GET(CAPACIDADES_DETALLE_PATH, capacidadHandler::consultarCapacidadesPorIds)
+                .DELETE(CAPACIDADES_PATH, capacidadHandler::eliminarCapacidadesPorIds)
                 .build();
     }
 }

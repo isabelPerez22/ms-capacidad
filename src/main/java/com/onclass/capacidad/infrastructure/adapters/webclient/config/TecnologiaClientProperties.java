@@ -9,5 +9,6 @@ import java.time.Duration;
 
 @Validated
 @ConfigurationProperties("services.tecnologia")
-public record TecnologiaClientProperties(@NotBlank String url, @NotNull Duration timeout) {
+public record TecnologiaClientProperties(@NotBlank String url, @NotNull Duration timeout,
+                                         @NotNull Duration timeoutEliminacion) {
 }

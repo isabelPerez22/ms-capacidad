@@ -6,6 +6,7 @@ import com.onclass.capacidad.infrastructure.adapters.persistence.entity.Capacida
 import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +25,7 @@ import reactor.test.StepVerifier;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -56,9 +58,10 @@ abstract class CapacidadIntegrationTestBase {
     }
 
     @BeforeEach
-    void prepararEscenario() {
+    void prepararEscenario() throws InterruptedException {
         webTestClient = WebTestClient.bindToApplicationContext(applicationContext).build();
         peticionesPrevias = servidorTecnologias.getRequestCount();
+        descartarPeticionesPrevias();
         StepVerifier.create(entityTemplate.delete(CapacidadTecnologiaEntity.class).all()
                         .then(entityTemplate.delete(CapacidadEntity.class).all()))
                 .expectNextCount(1)
@@ -90,6 +93,27 @@ abstract class CapacidadIntegrationTestBase {
 
     protected static void simularServicioDeTecnologiasCaido() {
         servidorTecnologias.enqueue(new MockResponse.Builder().code(500).build());
+    }
+
+    protected static void simularTecnologiasEliminadas() {
+        servidorTecnologias.enqueue(new MockResponse.Builder().code(204).build());
+    }
+
+    protected static void simularEliminacionDeTecnologiasLenta(long segundos) {
+        servidorTecnologias.enqueue(new MockResponse.Builder().code(204)
+                .headersDelay(segundos, TimeUnit.SECONDS).build());
+    }
+
+    protected static RecordedRequest tomarPeticionATecnologias() throws InterruptedException {
+        return servidorTecnologias.takeRequest(1, TimeUnit.SECONDS);
+    }
+
+    // El servidor se comparte entre clases, así que conserva las peticiones de los tests anteriores
+    private static void descartarPeticionesPrevias() throws InterruptedException {
+        RecordedRequest peticion;
+        do {
+            peticion = servidorTecnologias.takeRequest(0, TimeUnit.SECONDS);
+        } while (peticion != null);
     }
 
     protected static String nombreTecnologia(Long id) {
