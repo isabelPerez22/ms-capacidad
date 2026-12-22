@@ -6,9 +6,16 @@ import com.onclass.capacidad.domain.model.ConsultaCapacidades;
 import com.onclass.capacidad.domain.model.Pagina;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 public interface CapacidadServicePort {
 
     Mono<Capacidad> registrarCapacidad(Capacidad capacidad);
 
     Mono<Pagina<CapacidadDetalle>> listarCapacidades(ConsultaCapacidades consulta);
+
+    /**
+     * Retorna las capacidades encontradas con sus tecnologías; los ids que no existen se omiten.
+     */
+    Mono<List<CapacidadDetalle>> consultarCapacidadesPorIds(List<Long> ids);
 }

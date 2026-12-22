@@ -16,6 +16,7 @@ public enum TechnicalMessage {
     TECNOLOGIAS_DUPLICADAS("CAP-400-5", "No se permiten tecnologías repetidas", 400),
     INVALID_PAGINACION("CAP-400-6", "page debe ser mínimo 0 y size debe estar entre 1 y 50", 400),
     INVALID_ORDEN("CAP-400-7", "sortBy admite nombre o cantidadTecnologias y direction admite asc o desc", 400),
+    INVALID_IDS("CAP-400-8", "El parámetro ids es obligatorio y solo admite números separados por comas", 400),
     TECNOLOGIA_NOT_FOUND("CAP-404-1", "Una o más tecnologías no existen", 404),
     CAPACIDAD_NOT_FOUND("CAP-404-2", "Capacidad no encontrada", 404),
     TECNOLOGIA_SERVICE_ERROR("CAP-503", "Error al comunicarse con el servicio de tecnología", 503),

@@ -42,7 +42,21 @@ public class CapacidadUseCase implements CapacidadServicePort {
     public Mono<Pagina<CapacidadDetalle>> listarCapacidades(ConsultaCapacidades consulta) {
         return ConsultaCapacidadesValidator.validar(consulta)
                 .flatMap(capacidadPersistencePort::findPage)
+                .flatMap(pagina -> agregarTecnologias(pagina.contenido()).map(pagina::conContenido));
+    }
+
+    @Override
+    public Mono<List<CapacidadDetalle>> consultarCapacidadesPorIds(List<Long> ids) {
+        return validarIds(ids)
+                .flatMap(capacidadPersistencePort::findAllByIds)
                 .flatMap(this::agregarTecnologias);
+    }
+
+    private static Mono<List<Long>> validarIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty() || ids.stream().anyMatch(Objects::isNull)) {
+            return Mono.error(new BusinessException(TechnicalMessage.INVALID_IDS));
+        }
+        return Mono.just(ids);
     }
 
     private static Capacidad normalizar(Capacidad capacidad) {
@@ -77,12 +91,11 @@ public class CapacidadUseCase implements CapacidadServicePort {
         return new BusinessException(TechnicalMessage.TECNOLOGIA_NOT_FOUND, ids);
     }
 
-    private Mono<Pagina<CapacidadDetalle>> agregarTecnologias(Pagina<Capacidad> pagina) {
-        return buscarTecnologiasPorId(reunirTecnologiaIds(pagina.contenido()))
-                .map(tecnologiasPorId -> pagina.contenido().stream()
+    private Mono<List<CapacidadDetalle>> agregarTecnologias(List<Capacidad> capacidades) {
+        return buscarTecnologiasPorId(reunirTecnologiaIds(capacidades))
+                .map(tecnologiasPorId -> capacidades.stream()
                         .map(capacidad -> crearDetalle(capacidad, tecnologiasPorId))
-                        .toList())
-                .map(pagina::conContenido);
+                        .toList());
     }
 
     private static List<Long> reunirTecnologiaIds(List<Capacidad> capacidades) {

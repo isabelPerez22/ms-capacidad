@@ -170,6 +170,47 @@ class CapacidadPersistenceAdapterTest {
         verificarErrorInterno(adapter.findPage(CONSULTA));
     }
 
+    @Test
+    void findAllByIds_conIdsExistentes_retornaLasCapacidadesConSusTecnologias() {
+        // Given
+        List<Long> ids = List.of(10L, 20L);
+        when(capacidadRepository.findAllById(ids)).thenReturn(Flux.just(
+                new CapacidadEntity(10L, "A", DESCRIPCION), new CapacidadEntity(20L, "B", DESCRIPCION)));
+        when(entityOperations.select(any(Query.class), eq(CapacidadTecnologiaEntity.class))).thenReturn(Flux.just(
+                new CapacidadTecnologiaEntity(20L, 1L), new CapacidadTecnologiaEntity(10L, 2L)));
+
+        // When / Then
+        StepVerifier.create(adapter.findAllByIds(ids))
+                .expectNext(List.of(
+                        new Capacidad(10L, "A", DESCRIPCION, List.of(2L)),
+                        new Capacidad(20L, "B", DESCRIPCION, List.of(1L))))
+                .verifyComplete();
+    }
+
+    @Test
+    void findAllByIds_sinCoincidencias_retornaListaVaciaSinConsultarAsociaciones() {
+        // Given
+        List<Long> ids = List.of(99L);
+        when(capacidadRepository.findAllById(ids)).thenReturn(Flux.empty());
+
+        // When / Then
+        StepVerifier.create(adapter.findAllByIds(ids))
+                .expectNext(List.of())
+                .verifyComplete();
+        verifyNoInteractions(entityOperations);
+    }
+
+    @Test
+    void findAllByIds_cuandoFallaLaBaseDeDatos_convierteElErrorEnTechnicalException() {
+        // Given
+        List<Long> ids = List.of(1L);
+        when(capacidadRepository.findAllById(ids))
+                .thenReturn(Flux.error(new DataAccessResourceFailureException("sin conexión")));
+
+        // When / Then
+        verificarErrorInterno(adapter.findAllByIds(ids));
+    }
+
     private void simularEntidadesDeLaPagina(CapacidadEntity... entities) {
         when(capacidadPaginaRepository.findPage(CONSULTA)).thenReturn(Flux.just(entities));
     }

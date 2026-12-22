@@ -1,8 +1,6 @@
 package com.onclass.capacidad.infrastructure.entrypoints.router;
 
 import com.onclass.capacidad.domain.enums.TechnicalMessage;
-import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadEntity;
-import com.onclass.capacidad.infrastructure.adapters.persistence.entity.CapacidadTecnologiaEntity;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadDetalleResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.CapacidadPaginaResponse;
 import com.onclass.capacidad.infrastructure.entrypoints.dto.TecnologiaResponse;
@@ -11,11 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
-import reactor.test.StepVerifier;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -24,7 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ListarCapacidadesIntegrationTest extends CapacidadIntegrationTestBase {
 
-    private static final String DESCRIPCION = "Descripción";
     private static final Long[] TODAS_LAS_TECNOLOGIAS = {1L, 2L, 3L, 4L, 5L};
 
     // El orden de creación no coincide con ninguno de los cuatro órdenes posibles
@@ -186,18 +179,6 @@ class ListarCapacidadesIntegrationTest extends CapacidadIntegrationTestBase {
                 .expectBody()
                 .jsonPath("$.paths['" + CAPACIDADES_PATH + "'].get.responses.keys()")
                 .value(respuestas -> assertThat(respuestas.toString()).contains("200", "400", "500", "503"));
-    }
-
-    private Long crearCapacidad(String nombre, Long... tecnologiaIds) {
-        List<Long> idGenerado = new ArrayList<>();
-        StepVerifier.create(entityTemplate.insert(new CapacidadEntity(null, nombre, DESCRIPCION))
-                        .flatMap(capacidad -> Flux.fromArray(tecnologiaIds)
-                                .concatMap(tecnologiaId -> entityTemplate.insert(
-                                        new CapacidadTecnologiaEntity(capacidad.id(), tecnologiaId)))
-                                .then(Mono.just(capacidad.id()))))
-                .consumeNextWith(idGenerado::add)
-                .verifyComplete();
-        return idGenerado.get(0);
     }
 
     private WebTestClient.ResponseSpec listar(String parametros) {
